@@ -12,13 +12,13 @@ Follow `AGENTS.md`; it is the authoritative agent contract. Use `docs/claude/wor
 
 ## Stack
 
-TypeScript 5.9, SolidJS 1.9, Vite 7, Sass, RxJS, tsyringe, Wallboard App SDK 2.0.x, Chart.js 4.5, ESLint, Playwright, and Webpack for the legacy bundle.
+TypeScript 5.9, SolidJS 1.9, Vite 7, Sass, RxJS, tsyringe, Wallboard App SDK 2.0.109, Chart.js 4.5, ESLint, Playwright, and Webpack for the legacy bundle.
 
 ## Commands
 
 | Purpose | Command |
 |---------|---------|
-| Fresh setup | `npm run setup` |
+| Fresh setup | `npm run setup:sdk -- --version 2.0.109 && npm install --registry=https://registry.npmjs.org` |
 | Plan validation | `npm run validate:brief` |
 | Project synchronization | `npm run validate:project` |
 | Interactive preview | `npm run dev:preview` |

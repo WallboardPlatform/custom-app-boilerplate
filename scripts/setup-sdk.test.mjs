@@ -44,9 +44,9 @@ function network(routes = {}, env = {}) {
 	};
 }
 
-test('CLI uses latest by default, supports exact pins, and rejects incomplete flags', () => {
-	assert.equal(getRequestedVersion([], {}), 'latest');
-	assert.equal(getRequestedVersion([], { WALLBOARD_APP_SDK_VERSION: '2.0.109' }), '2.0.109');
+test('CLI defaults to 2.0.109, supports exact overrides, and rejects incomplete flags', () => {
+	assert.equal(getRequestedVersion([], {}), '2.0.109');
+	assert.equal(getRequestedVersion([], { WALLBOARD_APP_SDK_VERSION: '2.0.85' }), '2.0.85');
 	for (const args of [['--version', '2.0.110'], ['-v', '2.0.110'], ['2.0.110']]) {
 		assert.equal(getRequestedVersion(args, { WALLBOARD_APP_SDK_VERSION: '2.0.109' }), '2.0.110');
 	}
@@ -54,7 +54,24 @@ test('CLI uses latest by default, supports exact pins, and rejects incomplete fl
 	assert.throws(() => getRequestedVersion(['--unknown', '2.0.109'], {}), /Usage:/);
 });
 
-test('prefers the current Nexus latest without contacting GitHub', async () => {
+test('default setup downloads 2.0.109 when the Nexus latest tag points to SDK 3', async () => {
+	const url = 'https://nexus.example.test/sdk-2.0.109.tgz';
+	const net = network({
+		[NEXUS]: {
+			'dist-tags': { latest: '3.0.0' },
+			versions: {
+				'2.0.109': { dist: { tarball: url } },
+				'3.0.0': { dist: { tarball: 'https://nexus.example.test/sdk-3.0.0.tgz' } }
+			}
+		},
+		[url]: BYTES
+	});
+	const result = await resolveSdkTarball(getRequestedVersion([], {}), net);
+	assert.equal(result.version, '2.0.109');
+	assert.deepEqual(net.calls, [NEXUS, url]);
+});
+
+test('prefers the current Nexus latest without contacting GitHub when explicitly requested', async () => {
 	const url = 'https://nexus.example.test/sdk-2.0.110.tgz';
 	const net = network({
 		[NEXUS]: { 'dist-tags': { latest: '2.0.110' }, versions: { '2.0.110': { dist: { tarball: url } } } },
@@ -163,7 +180,7 @@ test('a custom fallback requires a checksum and preserves the explicit version',
 	assert.equal(result.version, '2.0.109');
 });
 
-test('pins the resolved URL while preserving the existing lockfile and unrelated dependencies', async (t) => {
+test('default setup pins the matching GitHub release while preserving the lockfile and unrelated dependencies', async (t) => {
 	const directory = await mkdtemp(path.join(os.tmpdir(), 'wallboard-sdk-test-'));
 	t.after(() => rm(directory, { recursive: true, force: true }));
 	const packagePath = path.join(directory, 'package.json');
@@ -171,17 +188,20 @@ test('pins the resolved URL while preserving the existing lockfile and unrelated
 	const lock = '{"lockfileVersion":3,"packages":{"node_modules/example":{"version":"1.0.0"}}}\n';
 	await writeFile(packagePath, JSON.stringify({ dependencies: { [PACKAGE]: 'old-sdk-url', example: '^1.0.0' } }));
 	await writeFile(lockPath, lock);
-	await configureSdk('latest', {
-		directory,
-		...network({ [RELEASES]: [release('2.0.109')], [tarball('2.0.109')]: BYTES })
-	});
+	const requestedVersion = getRequestedVersion([], {});
+	const tagUrl = `${API}/releases/tags/${PACKAGE}-2.0.109`;
+	const net = network({ [tagUrl]: release('2.0.109'), [tarball('2.0.109')]: BYTES });
+	await configureSdk(requestedVersion, { directory, ...net });
+	assert.deepEqual(net.calls, [NEXUS, tagUrl, tarball('2.0.109')]);
 	const result = JSON.parse(await readFile(packagePath, 'utf8'));
 	assert.equal(result.dependencies[PACKAGE], tarball('2.0.109'));
 	assert.equal(result.dependencies.example, '^1.0.0');
 	assert.equal(result.devDependencies, undefined);
 	assert.equal(await readFile(lockPath, 'utf8'), lock);
 	const saved = await readFile(packagePath, 'utf8');
-	await assert.rejects(configureSdk('latest', { directory, ...network({ [RELEASES]: [] }) }));
+	await assert.rejects(
+		configureSdk(requestedVersion, { directory, ...network({ [tagUrl]: new Response('', { status: 404 }) }) })
+	);
 	assert.equal(await readFile(packagePath, 'utf8'), saved);
 	assert.equal(await readFile(lockPath, 'utf8'), lock);
 });

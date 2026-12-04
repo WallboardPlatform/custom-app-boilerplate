@@ -48,7 +48,7 @@ Materialize without changing this worktree:
 ```bash
 npm run example:materialize -- <id> <target-directory>
 cd <target-directory>
-npm run setup
+npm run setup:sdk -- --version 2.0.109 && npm install --registry=https://registry.npmjs.org
 npm run validate:examples
 npm run validate:visual
 npm run prepare:visual-review
