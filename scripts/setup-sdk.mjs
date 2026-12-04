@@ -13,7 +13,7 @@ const EXACT_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[\da-zA-Z.-]
 
 export function getRequestedVersion(args = process.argv.slice(2), env = process.env) {
 	if (args.length === 0) {
-		return env.WALLBOARD_APP_SDK_VERSION ?? 'latest';
+		return env.WALLBOARD_APP_SDK_VERSION ?? '2.0.109';
 	}
 	if (args.length === 1 && !args[0].startsWith('-')) {
 		return args[0];
